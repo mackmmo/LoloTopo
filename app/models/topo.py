@@ -1,0 +1,61 @@
+from datetime import datetime
+from sqlalchemy import Column, DateTime, Integer, Text, func
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.database.base import Base
+
+class Topo(Base):
+    __tablename__ = "topos"
+
+    topo_id: Mapped[int] = mapped_column(
+        Integer, 
+        primary_key=True, 
+        autoincrement=False
+    )
+
+    name : Mapped[str] = mapped_column(
+        Text,
+        nullable=False
+    )
+
+    area_id: Mapped[int | None] = mapped_column(
+        Integer,
+        nullable=True
+    )
+
+    topo_type: Mapped[str] = mapped_column(
+        Text,
+        nullable=False,
+        server_default="route"
+    )
+
+    display_order: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        server_default="1"
+    )
+
+    view_box: Mapped[list[float]] = mapped_column(
+        JSONB,
+        nullable=False
+    )
+
+    revision: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        server_default="1"
+    )
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now()
+    )
+
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+        onupdate=func.now()
+    )
