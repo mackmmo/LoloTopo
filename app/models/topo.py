@@ -6,7 +6,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.database.base import Base
 
 class Topo(Base):
-    __tablename__ = "topos"
+    __tablename__ = "topo"
 
     topo_id: Mapped[int] = mapped_column(
         Integer, 
@@ -58,4 +58,14 @@ class Topo(Base):
         nullable=False,
         server_default=func.now(),
         onupdate=func.now()
+    )
+
+    source_svg: Mapped[str | None] = mapped_column(
+        Text,
+        nullable=True   
+    )
+
+    source_svg_hash: Mapped[str | None] = mapped_column(
+        Text,
+        nullable=True
     )
