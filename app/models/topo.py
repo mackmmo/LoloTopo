@@ -1,7 +1,9 @@
+from __future__ import annotations
+
 from datetime import datetime
 from sqlalchemy import Column, DateTime, Integer, Text, func
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.base import Base
 
@@ -68,4 +70,29 @@ class Topo(Base):
     source_svg_hash: Mapped[str | None] = mapped_column(
         Text,
         nullable=True
+    )
+
+    image: Mapped["TopoImage | None"] = relationship(
+        back_populates="topo",
+        cascade="all, delete-orphan",
+        passive_deletes=True
+    )
+
+    routes: Mapped[list["TopoRoute"]] = relationship(
+        back_populates="topo",
+        cascade="all, delete-orphan",
+        passive_deletes=True
+    )
+
+    subareas: Mapped[list["TopoSubarea"]] = relationship(
+        back_populates="topo",
+        cascade="all, delete-orphan",
+        passive_deletes=True
+    )
+
+    elements: Mapped[list["TopoElement"]] = relationship(
+        back_populates="topo",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        order_by="TopoElement.z_index"
     )
