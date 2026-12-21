@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>LoloTopo preview</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#121817;color:#eff4eb;font:14px/1.5 system-ui,sans-serif;--mint:#aeedba;--border:#36413f}header,.row,footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{padding:14px 22px;border-bottom:1px solid var(--border)}header strong{color:var(--mint);font-size:17px}header span,small,footer{color:#abbab6}h1{font-size:19px;line-height:1.3;margin:0 auto 0 8px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 310px;height:calc(100dvh - 55px)}
+article{display:flex;flex-direction:column;min-height:0;min-width:0}
+#canvas{flex:1;background:#090d0c;min-height:0;overflow:hidden;position:relative}
+svg{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}svg:active{cursor:grabbing}
+aside{overflow:auto;border-left:1px solid var(--border);padding:18px}
+h2{font:600 11px system-ui;text-transform:uppercase;letter-spacing:.12em;color:#afbfba;margin:0 0 12px}
+section+section,details{border-top:1px solid var(--border);margin-top:18px;padding-top:15px}
+button,summary,input{cursor:pointer}button{background:#222c29;color:inherit;border:1px solid #46514e;border-radius:7px;font:inherit;padding:7px 11px}
+button:hover{border-color:var(--mint)}button[aria-pressed=true]{background:var(--mint);color:#102617;border-color:var(--mint)}
+#routes button{display:flex;justify-content:space-between;text-align:left;width:100%;margin:6px 0;align-items:center;gap:6px}
+#routes b{font:12px monospace;white-space:nowrap}label{display:flex;align-items:center;gap:7px;padding:4px 0}input{accent-color:var(--mint)}input[type=range]{width:100%}
+footer{justify-content:space-between;padding:10px 16px;font-size:12px}footer button{padding:5px 11px}
+#issues{color:#ffcf91;font-size:13px;overflow-wrap:anywhere}#issues p{margin:9px 0}code{font-size:12px;overflow-wrap:anywhere}
+#segments button{display:block;width:100%;margin:5px 0;font-size:12px;text-align:left}
+@media(max-width:760px){main{display:block;height:auto}#canvas{flex:none;height:60dvh}aside{border:0}header{padding:10px}h1{font-size:16px}}
+</style>
+<header><strong>LoloTopo</strong><span id="id"></span><h1 id="name"></h1><small>Local preview</small></header>
+<main>
+<article>
+<div id="canvas">
+<svg id="scene" xmlns="http://www.w3.org/2000/svg" aria-label="Photo and SVG overlay">
+<image id="photo" preserveAspectRatio="none"/>
+<image id="drawing" preserveAspectRatio="none"/>
+<rect id="bounds" fill="none" stroke="#63f4ff" stroke-width="2" vector-effect="non-scaling-stroke" stroke-dasharray="6 4"/>
+</svg></div>
+<footer><div class="row"><button id="out" aria-label="Zoom out">−</button><span id="pct"></span><button id="in" aria-label="Zoom in">+</button><button id="fit">Fit</button></div><span>Drag to pan · Scroll to zoom · O toggles overlay</span></footer>
+</article>
+<aside>
+<section><h2>Routes</h2><div id="routes"></div><small id="summary"></small></section>
+<section><h2>Alignment</h2>
+<label><input id="overlay" type="checkbox" checked>Show overlay</label>
+<input id="opacity" aria-label="Overlay opacity" type="range" min="0" max="100" value="100">
+<label><input id="frame" type="checkbox">Show photo bounds</label>
+<label><input id="boxes" type="checkbox" checked>Show number boxes</label>
+<label><input id="lines" type="checkbox">Lines only</label>
+<label><input id="contrast" type="checkbox" checked>White lines with shadow</label>
+</section>
+<details open><summary>Inspect line segments</summary><div id="segments"></div><small>Click a segment to highlight it. Click again to reset.</small></details>
+<details open><summary id="review"></summary><div id="issues"></div></details>
+<details><summary>Coordinates</summary><p id="dimensions"></p><code id="matrix"></code></details>
+</aside></main>
+<script id="payload" type="application/json">__PACKAGE__</script>
+<script>
+const $=id=>document.getElementById(id), p=JSON.parse($('payload').textContent);
+const [x,y,w,h]=p.view, scene=$('scene'), overlay=$('drawing');
+$('name').textContent=p.title; $('id').textContent='#'+p.id;document.title=p.title+' | LoloTopo';
+function attrs(el,values){for(const [k,v] of Object.entries(values))el.setAttribute(k,v)}
+for(const id of ['photo','bounds'])attrs($(id),{width:p.width,height:p.height,transform:'matrix('+p.matrix.join(' ')+')'});
+$('photo').setAttribute('href',p.photo);attrs(overlay,{x,y,width:w,height:h});
+$('dimensions').textContent='Photo '+p.width+' × '+p.height+' px · viewBox '+p.view.join(' ');
+$('matrix').textContent='matrix('+p.matrix.join(', ')+')';
+$('review').textContent='Manifest warnings ('+p.issues.length+')';
+for(const i of p.issues){const el=document.createElement('p');el.textContent=i.message+(i.element_id?' · '+i.element_id:'');$('issues').append(el)}
+// Keep the source drawing in a detached XML document. Only render it as an image.
+const xml=new DOMParser().parseFromString(p.svg,'image/svg+xml'),root=xml.documentElement;
+if(root.localName!=='svg')throw Error('Invalid SVG');
+root.removeAttribute('content');root.style.background='transparent';root.setAttribute('color-scheme','light');
+attrs(root,{width:w,height:h,preserveAspectRatio:'none'});
+const groups=new Map([...xml.querySelectorAll('[data-element-id]')].map(g=>[g.getAttribute('data-element-id'),g]));
+const paths=new Map(), original=new Map([...groups.values()].map(g=>[g,g.getAttribute('style')||'']));
+for(const g of groups.values())g.style.display='none';
+for(const e of p.elements){
+ const g=groups.get(e.id);
+ if(e.kind==='topo_line'){
+  const shapes=[g,...g.querySelectorAll('path,line,polyline,circle,ellipse,polygon')];
+  paths.set(e.id,shapes.map(n=>[n,n.getAttribute('style')||'']));
+ }
+}
+let active=p.route, focusId=null;
+const belongs=e=>active===null||e.ids.includes(active);
+const line=e=>e.kind==='topo_line';
+function button(parent,label,selected,action,hint){
+ const b=document.createElement('button');b.textContent=label;b.setAttribute('aria-pressed',String(selected));b.onclick=action;
+ if(hint){const tag=document.createElement('b');tag.textContent=hint;b.append(tag)}
+ parent.append(b);return b
+}
+function render(){
+ const visible=p.elements.filter(belongs), segments=visible.filter(line);
+ $('routes').replaceChildren();$('segments').replaceChildren();
+ function select(id){active=id;focusId=null;render()}
+ button($('routes'),'All routes',active===null,()=>select(null),p.routes.length+' routes');
+ for(const r of p.routes){
+  const n=p.elements.filter(e=>line(e)&&e.ids.includes(r.id)).length;
+  button($('routes'),(r.name?r.name+' · ':'')+'#'+r.id+(r.grade?'  '+r.grade:''),active===r.id,()=>select(r.id),n+(n===1?' line':' lines'))
+ }
+ $('summary').textContent=segments.length+' segments · '+segments.filter(e=>e.ids.length>1).length+' shared';
+ for(const e of segments){
+  const b=button($('segments'),e.id.split(':').pop().slice(-9)+'   ·   '+(e.ids.join(' + ')||'Unassigned'),e.id===focusId,()=>{focusId=focusId===e.id?null:e.id;render()});
+  b.title=e.id
+ }
+ for(const e of p.elements){
+  const g=groups.get(e.id);
+  g.setAttribute('style',original.get(g));
+  if(line(e)){
+   for(const [n,style] of paths.get(e.id)){
+    n.setAttribute('style',style);
+    if(focusId===e.id||$('contrast').checked){
+      const ink=focusId===e.id?'#ffdb59':'#fff';
+      n.style.setProperty('stroke',ink,'important');
+      if(n.hasAttribute('fill')&&n.getAttribute('fill')!=='none')n.style.setProperty('fill',ink,'important');
+    }
+   }
+   if(focusId===e.id||$('contrast').checked)g.style.filter='drop-shadow(0 1px 1px #000)';
+  }
+  const show=belongs(e)&&(!$('lines').checked||line(e))&&($('boxes').checked||e.kind!=='number_box');
+  g.style.display=show?'':'none';
+  if(focusId&&focusId!==e.id)g.style.opacity='.16';
+ }
+
+ overlay.setAttribute('href','data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(xml)));
+}
+function layers(){overlay.style.opacity=$('overlay').checked?$('opacity').value/100:0;$('bounds').style.display=$('frame').checked?'':'none'}
+for(const id of ['frame','overlay','opacity'])$(id).oninput=layers;
+for(const id of ['contrast','lines','boxes'])$(id).onchange=render;
+document.addEventListener('keydown',e=>{if(e.key.toLowerCase()==='o'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){$('overlay').checked=!$('overlay').checked;layers()}});
+let z=1,left=x,topY=y,drag=null;
+function update(){scene.setAttribute('viewBox',[left,topY,w/z,h/z].join(' '));$('pct').textContent=Math.round(z*100)+'%'}
+function point(e){return new DOMPoint(e.clientX,e.clientY).matrixTransform(scene.getScreenCTM().inverse())}
+function zoom(f,anchor={x:left+w/(2*z),y:topY+h/(2*z)}){
+ const next=Math.max(1,Math.min(12,z*f)), k=z/next;
+ left=anchor.x-(anchor.x-left)*k;topY=anchor.y-(anchor.y-topY)*k;z=next;
+ if(z===1){left=x;topY=y}update()
+}
+$('in').onclick=()=>zoom(1.5);$('out').onclick=()=>zoom(1/1.5);$('fit').onclick=()=>zoom(0);
+scene.onwheel=e=>{e.preventDefault();zoom(e.deltaY<0?1.2:1/1.2,point(e))};
+scene.onpointerdown=e=>{scene.setPointerCapture(e.pointerId);drag=point(e)};
+scene.onpointermove=e=>{if(!drag)return;const now=point(e);left+=drag.x-now.x;topY+=drag.y-now.y;update()};
+scene.onlostpointercapture=()=>drag=null;
+update();layers();render();
+</script>
+</html>
